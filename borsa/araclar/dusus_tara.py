@@ -107,9 +107,13 @@ def main():
         raise SystemExit("HATA: endeks hisseleri alınamadı.")
 
     # 2. Düzeltilmiş 1 yıllık geçmiş: zirve (en yüksek fiyat) ve son kapanış
-    bulunan, eksik = {}, []
+    bulunan, eksik, ardisik = {}, [], 0
     for grup in parcala(semboller, 5):
+        if ardisik >= 3:                       # kaynak art arda üç grupta yanıt vermedi: kalanlar beklenmez
+            eksik.extend(grup)
+            continue
         satirlar = tablo(dene("get_historical_data", {"symbol": grup, "market": "bist", "period": "1y"}))
+        ardisik = 0 if satirlar else ardisik + 1
         gelen = set()
         for r in satirlar:
             s = (r.get("symbol") or "").upper()
