@@ -79,7 +79,7 @@ section{display:flex;flex-direction:column;gap:16px}
 .s-sag b{font-size:16px;font-weight:600}
 .s-alt{grid-area:alt;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--ink2)}
 .chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
-.chip.up{border-color:var(--up);color:var(--up)} .chip.down{border-color:var(--down);color:var(--down)}
+.chip.up{border-color:var(--up);color:var(--up)} .chip.down{border-color:var(--down);color:var(--down)} .chip.vurgu{border-color:var(--accent);color:var(--accent)}
 svg{display:block;max-width:100%}
 .spark{fill:none;stroke:var(--ink2);stroke-width:1.4}
 
@@ -96,7 +96,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);b
 .sn-ust .skor{margin-left:auto;font-size:13px;color:var(--ink2)}
 .olcer{position:relative;height:4px;background:var(--line2);border-radius:2px}
 .olcer i{position:absolute;top:0;bottom:0;border-radius:2px}
-.olcer i.up{background:var(--up)} .olcer i.down{background:var(--down)}
+.olcer i.up{background:var(--up)} .olcer i.down{background:var(--down)} .olcer i.vurgu{background:var(--accent)}
 .olcer::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--ink2)}
 ul.neden{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:14px}
 ul.neden li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px}
@@ -131,6 +131,13 @@ ul.neden li span:first-child{font-weight:600;text-align:right}
 .g-hacim{fill:var(--line)}
 .g-rsi{fill:none;stroke:var(--ink);stroke-width:1.2}
 .g-imlec{stroke:var(--ink2);stroke-width:1}
+.g-izd-z{fill:var(--fill);opacity:.6}
+.g-izd95{fill:var(--accent);opacity:.1;stroke:none}
+.g-izd68{fill:var(--accent);opacity:.2;stroke:none}
+.g-izd-o{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:5 3}
+.g-izd-s{stroke:var(--ink2);stroke-width:1;stroke-dasharray:2 3}
+.g-izd-y{fill:var(--accent)}
+ul.neden li span.sifir{color:var(--ink2);font-weight:500}
 .okuma{font-size:13px;color:var(--ink2);min-height:19px}
 dl.tablo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0}
 dl.tablo > div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line2);font-size:14px}
@@ -159,6 +166,7 @@ ul.uyari a{font-weight:600}
 table.duz{width:100%;border-collapse:collapse;font-size:14px}
 table.duz th{font-weight:500;color:var(--ink2);text-align:right;padding:7px 0 7px 10px;border-top:1px solid var(--line2)}
 table.duz td{text-align:right;padding:7px 0 7px 10px;border-top:1px solid var(--line2)}
+table.duz td.num{white-space:nowrap}
 table.duz th:first-child,table.duz td:first-child{text-align:left;padding-left:0}
 .kaydir{overflow-x:auto}
 
@@ -233,7 +241,7 @@ footer{border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:va
   </section>
 
   <section id="v-sinyaller" hidden>
-    <p class="kucuk">Sinyaller günlük kapanış verisinden klasik göstergelerle (ortalamalar, RSI, MACD, Bollinger, stokastik, hacim) hesaplanır. Skor -100 ile +100 arasındadır. Saatlik sinyal, BIST 100 hisselerinin saatlik gösterge taramasından gelir.</p>
+    <p class="kucuk">Sinyaller günlük kapanış verisinden klasik göstergelerle (ortalamalar, RSI, MACD, Bollinger, stokastik, hacim) hesaplanır. Skor -100 ile +100 arasındadır. Saatlik sinyal, BIST 100 hisselerinin saatlik gösterge taramasından gelir. Karşıt görünüm ayrı bir ölçüdür: fiyatın son 1 yılın zirvesine uzaklığına ve göstergelerdeki aşırılığa bakar.</p>
     <div id="sinyal-liste"></div>
   </section>
 
@@ -258,6 +266,7 @@ footer{border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:va
           <button type="button" data-aralik="252">1 yıl</button>
           <button type="button" data-aralik="504">2 yıl</button>
         </div>
+        <button type="button" class="dugme ikincil" id="g-izd" data-act="izd" aria-pressed="true">İzdüşüm</button>
         <button type="button" class="dugme ikincil" id="g-tam" data-act="tam" aria-pressed="false">Tam ekran</button>
       </div>
       <div class="okuma num" id="d-okuma"></div>
@@ -345,7 +354,7 @@ const S = {
   gunluk: null, gunTarih: null, gunFiltre: 'tum',
   view: 'portfoy', sym: null, aralik: 126, tur: 'cizgi',
   dbGec: false, silOnay: false, tam: false, kilit: false, uzak: false, kesinti: 0,
-  islemler: null, haftalik: null, ek: {}, pg: 126
+  islemler: null, haftalik: null, ek: {}, pg: 126, izd: true
 };
 const AN = {};             // analiz önbelleği
 
@@ -451,13 +460,78 @@ function seviyeler(B){
   const c = B[n - 1].c;
   return {des: cl.filter(x => x.v < c * 0.995).slice(-2).reverse(), dir: cl.filter(x => x.v > c * 1.005).slice(0, 2)};
 }
-function tahminHesap(I, i){
-  const r = []; for (let j = Math.max(1, i - 19); j <= i; j++) r.push(Math.log(I.c[j] / I.c[j - 1]));
-  if (r.length < 5) return null;
-  const m = r.reduce((a, b) => a + b, 0) / r.length, sd = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length - 1)), c = I.c[i];
-  const bant = N => ({lo: c * Math.exp(-sd * Math.sqrt(N)), hi: c * Math.exp(sd * Math.sqrt(N))});
-  return {sd, g5: bant(5), g20: bant(20)};
+/* İleriye dönük izdüşüm. Orta yol: son 60 seansın eğilimi (kapanışların logaritmasına doğrusal regresyon) ileri uzatılır.
+   Bant: son 20 seansın günlük oynaklığı; ufuk uzadıkça hem rastgele yürüyüş (karekök) hem de eğilimin belirsizliği kadar genişler.
+   Her yeni kapanışla pencere bir gün kayar ve izdüşüm yeniden hesaplanır (hareketli). */
+const UFUK = 20, EGILIM = 60;
+function izdusumAt(I, i){
+  const n = Math.min(EGILIM, i + 1); if (n < 30) return null;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (let k = 0; k < n; k++) { const y = Math.log(I.c[i - n + 1 + k]); sx += k; sy += y; sxx += k * k; sxy += k * y; }
+  const b = (n * sxy - sx * sy) / (n * sxx - sx * sx), j0 = Math.max(1, i - 19);
+  let m = 0, q = 0, a = 0;
+  for (let j = j0; j <= i; j++) { m += Math.log(I.c[j] / I.c[j - 1]); a++; }
+  m /= a;
+  for (let j = j0; j <= i; j++) q += (Math.log(I.c[j] / I.c[j - 1]) - m) ** 2;
+  const sd = Math.sqrt(q / (a - 1));
+  return isFinite(b) && isFinite(sd) ? {b, sd, n, c: I.c[i]} : null;
 }
+function izdNokta(z, k){ const o = z.c * Math.exp(z.b * k), g = z.sd * Math.sqrt(k + k * k / z.n); return {k, o, lo: o * Math.exp(-g), hi: o * Math.exp(g), lo2: o * Math.exp(-2 * g), hi2: o * Math.exp(2 * g)}; }
+function izdusumHesap(I, i){
+  const z = izdusumAt(I, i); if (!z) return null;
+  const yol = []; for (let k = 0; k <= UFUK; k++) yol.push(izdNokta(z, k));
+  // Geçmiş sınaması: aynı hesap geçmişteki her güne uygulanır; 20 seans sonraki kapanış bandın içinde mi, yön tuttu mu diye bakılır.
+  let top = 0, ic = 0, yon = 0;
+  for (let j = EGILIM; j + UFUK <= i; j++) { const q = izdusumAt(I, j); if (!q) continue; const p = izdNokta(q, UFUK), g = I.c[j + UFUK]; top++; if (g >= p.lo && g <= p.hi) ic++; if ((q.b >= 0) === (g >= I.c[j])) yon++; }
+  return {b: z.b, sd: z.sd, yol, g5: yol[5], g20: yol[UFUK], egilim: (Math.exp(z.b * UFUK) - 1) * 100, sinama: top >= 40 ? {n: top, ic: ic / top * 100, yon: yon / top * 100} : null};
+}
+/* Son 1 yılın (365 gün) en yüksek ve en düşük kapanışı; güncel fiyatın bunlara uzaklığı. */
+const ESIKLER = [30, 35];            // zirveden düşüş alarm eşikleri (%)
+function zirveHesap(B, f){
+  const n = B.length; if (n < 20 || !(f > 0)) return null;
+  const bas = gunEkle(B[n - 1].t, -365); let zi = n - 1, di = n - 1;
+  for (let i = n - 1; i >= 0 && B[i].t >= bas; i--) { if (B[i].c > B[zi].c) zi = i; if (B[i].c < B[di].c) di = i; }
+  const zc = B[zi].c, dc = B[di].c, yz = f >= zc, yd = f <= dc;
+  return {zirve: yz ? f : zc, zt: yz ? B[n - 1].t : B[zi].t, seans: yz ? 0 : n - 1 - zi, dip: yd ? f : dc, dt: yd ? B[n - 1].t : B[di].t,
+    dusus: yz ? 0 : (1 - f / zc) * 100, gereken: yz ? 0 : (zc / f - 1) * 100, dipUst: yd ? 0 : (f / dc - 1) * 100};
+}
+function zirveBilgi(sym){ const A = analizEt(sym); return A ? zirveHesap(A.bars, fiyat(sym) || A.I.c[A.i]) : null; }
+/* Karşıt görünüm: çoğunluğun aşırı kötümser (artı) ya da aşırı iyimser (eksi) olduğu durumları ölçer.
+   Yalnızca fiyat, göstergeler ve temel oranlardan hesaplanır; düşüşün nedenini bilmez. */
+function karsitHesap(sym, A){
+  const I = A.I, i = A.i, c = I.c[i], f = fiyat(sym) || c, Z = zirveHesap(A.bars, f), k = S.kot[sym] || {}, P = [], R = [], D = []; let s = 0;
+  const ek = (p, t) => { s += p; P.push({p, t}); };
+  if (Z) {
+    const d = Z.dusus, dt = 'Fiyat son 1 yılın zirvesinin ' + pfm(d) + ' altında';
+    if (d >= 50) ek(30, dt + ' (yarıdan fazla değer kaybı)'); else if (d >= 35) ek(25, dt + ' (%35 eşiğinin ötesinde)'); else if (d >= 30) ek(20, dt + ' (%30 eşiğinin ötesinde)'); else if (d >= 20) ek(10, dt);
+    else if (d <= 3) ek(-15, d > 0 ? 'Fiyat son 1 yılın zirvesinin hemen altında (' + pfm(d) + ')' : 'Fiyat son 1 yılın zirvesinde');
+    else if (d <= 10) ek(-6, 'Fiyat son 1 yılın zirvesine yakın (' + pfm(d) + ' altında)');
+    if (d >= 20 && Z.dipUst <= 5) ek(8, Z.dipUst > 0 ? 'Fiyat son 1 yılın dibinin yalnızca ' + pfm(Z.dipUst) + ' üstünde' : 'Fiyat son 1 yılın dibinde');
+  }
+  const r = I.rsi[i];
+  if (r != null) { const rt = 'RSI ' + nf(r, 0); if (r < 30) ek(15, rt + ': satış baskısı aşırı'); else if (r < 40) ek(6, rt + ': satış baskısı yüksek'); else if (r > 80) ek(-18, rt + ': alım iştahı çok aşırı'); else if (r > 70) ek(-12, rt + ': alım iştahı aşırı'); }
+  const a200 = I.s200[i];
+  if (a200 != null) { const u = (c / a200 - 1) * 100, ut = 'Fiyat 200 günlük ortalamanın ' + pfm(u); if (u <= -25) ek(12, ut + ' altında'); else if (u <= -10) ek(6, ut + ' altında'); else if (u >= 50) ek(-12, ut + ' üstünde'); else if (u >= 25) ek(-6, ut + ' üstünde'); }
+  if (I.bbL[i] != null) { if (c < I.bbL[i]) ek(6, 'Fiyat Bollinger alt bandının altında'); else if (c > I.bbU[i]) ek(-6, 'Fiyat Bollinger üst bandının üstünde'); }
+  if (k.pddd > 0 && k.pddd < 1) ek(8, 'PD/DD ' + nf(k.pddd, 2) + ': piyasa değeri defter değerinin altında');
+  if (k.tem >= 5) ek(4, 'Temettü verimi ' + pfm(k.tem));
+  if (k.fiyat != null && !(k.fk > 0)) R.push('F/K hesaplanamıyor (şirket zararda ya da veri yok): düşüşün nedeni kar kaybı olabilir.');
+  // Dönüş işaretleri: düşen fiyatın durulduğunu gösteren dört basit ölçüt
+  const dusuk = j => I.l[j] > 0 ? I.l[j] : I.c[j];
+  if (I.s20[i] != null && c > I.s20[i]) D.push('fiyat 20 günlük ortalamanın üstünde');
+  if (I.macd[i] != null && I.sig[i] != null && I.macd[i] > I.sig[i]) D.push('MACD sinyal çizgisinin üstünde');
+  if (r != null && i >= 15) { let m = Infinity; for (let j = i - 15; j < i; j++) if (I.rsi[j] != null && I.rsi[j] < m) m = I.rsi[j]; if (m < 35 && r >= m + 8) D.push('RSI dipten dönüyor (' + nf(m, 0) + ' → ' + nf(r, 0) + ')'); }
+  if (i >= 20) { let a = Infinity, b = Infinity; for (let j = i - 9; j <= i; j++) a = Math.min(a, dusuk(j)); for (let j = i - 19; j <= i - 10; j++) b = Math.min(b, dusuk(j)); if (a > b) D.push('son 10 seansta yeni dip yok'); }
+  s = Math.max(-100, Math.min(100, s));
+  return {s, P, R, D, Z, e: s >= 45 ? ['Aşırı kötümserlik', 'vurgu'] : s >= 20 ? ['Kötümserlik', 'vurgu'] : s <= -30 ? ['Aşırı iyimserlik', 'vurgu'] : s <= -12 ? ['İyimserlik', 'vurgu'] : ['Olağan', '']};
+}
+function karsitCumle(K){
+  const d = K.Z ? K.Z.dusus : 0, dn = K.D.length;
+  if (K.s >= 20) return 'Piyasa bu hisseye karşı ' + (K.s >= 45 ? 'belirgin biçimde ' : '') + 'kötümser' + (d >= 20 ? ': fiyat son 1 yılın zirvesinin ' + pfm(d) + ' altında' : '') + '. Karşıt yaklaşım böyle bölgeleri araştırmaya değer sayar ama düşüşün nedeni kalıcıysa ucuzluk bir tuzak olabilir. ' + (dn >= 2 ? 'Dönüş işaretlerinden ' + dn + ' tanesi (4 üzerinden) oluşmuş durumda.' : dn === 1 ? 'Dönüş işaretlerinden yalnızca biri oluşmuş; düşüş henüz durulmamış olabilir.' : 'Henüz dönüş işareti yok; düşüş sürüyor olabilir.');
+  if (K.s <= -12) return 'Piyasa bu hisseye karşı ' + (K.s <= -30 ? 'belirgin biçimde ' : '') + 'iyimser. Karşıt yaklaşım kalabalığın aynı yönde toplandığı bölgelere temkinli bakar; nedenleri aşağıdaki maddelerde.';
+  return 'Belirgin bir aşırılık yok: karşıt yaklaşım açısından dikkat çeken bir kötümserlik ya da iyimserlik görünmüyor.';
+}
+const karsitMadde = P => P.map(p => '<li><span class="num">' + (p.p > 0 ? '+' : '') + p.p + '</span><span>' + esc(p.t) + '</span></li>').join('');
 function gecmisTest(I, n, skor){
   const H = 10, yon = skor >= 15 ? 1 : skor <= -15 ? -1 : 0, tum = [], ayni = [];
   for (let i = 200; i < n - H; i++) { const f = (I.c[i + H] / I.c[i] - 1) * 100; tum.push(f); if (yon) { const s = skorAt(I, i).s; if ((yon > 0 && s >= 15) || (yon < 0 && s <= -15)) ayni.push(f); } }
@@ -470,7 +544,7 @@ function analizEt(sym){
   const B = h.bars, son = B[B.length - 1], key = B.length + '|' + son.t + '|' + son.c;
   if (AN[sym] && AN[sym].key === key) return AN[sym];
   const I = gostergeler(B), i = B.length - 1, sk = skorAt(I, i);
-  return AN[sym] = {key, bars: B, I, i, skor: sk.s, skorOnce: i > 0 ? skorAt(I, i - 1).s : sk.s, P: sk.P, sev: seviyeler(B), tahmin: tahminHesap(I, i), gecmis: gecmisTest(I, B.length, sk.s)};
+  return AN[sym] = {key, bars: B, I, i, skor: sk.s, skorOnce: i > 0 ? skorAt(I, i - 1).s : sk.s, P: sk.P, sev: seviyeler(B), izd: izdusumHesap(I, i), gecmis: gecmisTest(I, B.length, sk.s)};
 }
 
 /* ---------- Fiyat yardımcıları ---------- */
@@ -863,7 +937,8 @@ function satir(sym){
   const alt = h.adet > 0 ? nf(h.adet, h.adet % 1 ? 2 : 0) + ' adet' + (h.maliyet > 0 ? ' · maliyet ' + nf(h.maliyet) : '') : (h.ornek ? 'örnek · izleme' : 'izleme');
   let kz = '';
   if (h.adet > 0 && h.maliyet > 0 && f != null) { const y = (f / h.maliyet - 1) * 100, t = (f - h.maliyet) * h.adet; kz = '<span class="num ' + cls(y) + '">K/Z ' + pf(y, 1) + ' (' + (t >= 0 ? '+' : '-') + nf(Math.abs(t), 0) + ' TL)</span>'; }
-  const durum = hs.err && !hs.bars ? '<span class="chip">veri alınamadı</span>' : chipG(A, sym) + chipS(sym);
+  const Z = A ? zirveHesap(A.bars, f || A.I.c[A.i]) : null;
+  const durum = hs.err && !hs.bars ? '<span class="chip">veri alınamadı</span>' : chipG(A, sym) + chipS(sym) + (Z && Z.dusus >= ESIKLER[0] ? '<span class="chip vurgu">Zirveden ' + pf(-Z.dusus, 0) + '</span>' : '');
   return '<a class="satir" href="#hisse-' + esc(sym) + '"><span class="s-sol"><b>' + esc(sym) + '</b><small>' + esc(alt) + '</small></span><span class="s-spark">' + spark(sym) + '</span><span class="s-sag num"><b>' + nf(f) + '</b><small class="' + cls(g) + '">' + pf(g) + '</small></span><span class="s-alt">' + durum + kz + '</span></a>';
 }
 function cizBaslik(){
@@ -906,8 +981,10 @@ function cizPortfoy(){
   }
   $('liste').innerHTML = h;
   const uy = uyarilar();
-  $('uyarilar').hidden = !uy.length;
-  $('uyarilar').innerHTML = uy.length ? '<div class="not"><b>Uyarılar</b><ul class="uyari">' + uy.map(u => '<li><a href="#hisse-' + esc(u.s) + '">' + esc(u.s) + '</a><span class="' + u.c + '">' + esc(u.t) + '</span></li>').join('') + '</ul></div>' : '';
+  const gd = S.gunluk && S.gunluk[0], yeniD = gd && gd.id >= gunEkle(bugunIST(), -3) ? dususOku(gd).filter(x => x.yeni) : [];
+  const genel = yeniD.length ? '<li><a href="#gundem">Gündem</a><span>' + esc((gd.dususKapsam || 'BIST 100') + ' taramasında zirveden düşüş eşiğini yeni aşanlar: ' + yeniD.slice(0, 8).map(x => x.s + ' (' + pf(-x.d, 0) + ')').join(', ') + (yeniD.length > 8 ? ' ve ' + (yeniD.length - 8) + ' hisse daha' : '')) + '</span></li>' : '';
+  $('uyarilar').hidden = !uy.length && !genel;
+  $('uyarilar').innerHTML = uy.length || genel ? '<div class="not"><b>Uyarılar</b><ul class="uyari">' + uy.map(u => '<li><a href="#hisse-' + esc(u.s) + '">' + esc(u.s) + '</a><span class="' + u.c + '">' + esc(u.t) + '</span></li>').join('') + genel + '</ul></div>' : '';
   cizPdeger(); cizKiyas(); cizDagilim(); cizIslemOzet();
 }
 function uyarilar(){
@@ -917,6 +994,8 @@ function uyarilar(){
     if (f != null && h.alarmUst > 0 && f >= h.alarmUst) out.push({s, c: 'up', t: 'Fiyat ' + nf(f) + ': üst alarm seviyesi ' + nf(h.alarmUst) + ' aşıldı'});
     if (f != null && h.alarmAlt > 0 && f <= h.alarmAlt) out.push({s, c: 'down', t: 'Fiyat ' + nf(f) + ': alt alarm seviyesi ' + nf(h.alarmAlt) + ' kırıldı'});
     if (A) {
+      const Z = zirveHesap(A.bars, f || A.I.c[A.i]);
+      if (Z && Z.dusus >= ESIKLER[0]) { const e = ESIKLER.filter(x => Z.dusus >= x).pop(); out.push({s, c: 'down', t: 'Zirveden düşüş %' + e + ' eşiğini aştı: son 1 yılın zirvesi ' + nf(Z.zirve) + ' (' + tarihKisa(Z.zt) + '), şu an ' + pf(-Z.dusus, 1)}); }
       const eski = etiket(A.skorOnce)[0], yeni = etiket(A.skor);
       if (eski !== yeni[0]) out.push({s, c: yeni[1], t: 'Sinyal değişti: ' + eski + ' → ' + yeni[0]});
       A.P.filter(p => p.t.indexOf('(son seans)') > 0).forEach(p => out.push({s, c: cls(p.p), t: p.t}));
@@ -1008,6 +1087,17 @@ function cizIslemOzet(){
   const top = L.reduce((t, x) => t + (x.tur === 'sat' && x.kz != null ? x.kz : 0), 0);
   el.innerHTML = '<div class="grup"><h2>İşlem günlüğü</h2><p class="num" style="padding:4px 0 8px">Gerçekleşen kar/zarar: <b class="' + cls(top) + '">' + (top >= 0 ? '+' : '-') + nf(Math.abs(top)) + ' TL</b> <span class="soluk">(' + L.length + ' işlem)</span></p>' + L.slice(0, 8).map(x => islemSatir(x, false)).join('') + '<p class="kucuk" style="padding-top:8px">Yeni işlem eklemek için hissenin sayfasını aç.</p></div>';
 }
+function karsitListe(){
+  const L = semboller().map(s => { const A = analizEt(s); return A ? {s, K: karsitHesap(s, A)} : null; }).filter(Boolean);
+  if (!L.length) return '';
+  L.sort((a, b) => b.K.s - a.K.s);
+  const one = L.filter(x => x.K.s >= 20 || x.K.s <= -12), olagan = L.filter(x => !(x.K.s >= 20 || x.K.s <= -12));
+  const sat = one.map(({s, K}) => {
+    const Z = K.Z, w = Math.abs(K.s) / 2, sol = K.s >= 0 ? 50 : 50 - w;
+    return '<a class="sinyal" href="#hisse-' + esc(s) + '"><div class="sn-ust"><b>' + esc(s) + '</b><span class="chip ' + K.e[1] + '">' + K.e[0] + '</span>' + (Z ? '<span class="num soluk">zirveden ' + (Z.dusus > 0 ? pf(-Z.dusus, 1) : '%0') + '</span>' : '') + (K.s >= 20 ? '<span class="num soluk">dönüş ' + K.D.length + '/4</span>' : '') + '<span class="skor num">ölçü ' + (K.s > 0 ? '+' : '') + K.s + '</span></div><div class="olcer"><i class="vurgu" style="left:' + sol + '%;width:' + w + '%"></i></div><p>' + esc(karsitCumle(K)) + '</p><ul class="neden">' + karsitMadde(K.P.slice().sort((a, b) => Math.abs(b.p) - Math.abs(a.p)).slice(0, 3)) + '</ul></a>';
+  }).join('');
+  return '<div class="grup" style="margin-bottom:18px"><h2>Karşıt görünüm</h2><p class="kucuk" style="padding-bottom:6px">Karşıt yatırım, çoğunluğun aşırı kötümser ya da aşırı iyimser olduğu hisseleri arar. Ölçü artı yönde kötümserliği, eksi yönde iyimserliği gösterir. Düşüşün nedenini bilmez; tavsiye değildir.</p>' + (sat || '<p class="soluk" style="padding:6px 0">Listende şu an belirgin bir aşırılık yok.</p>') + (olagan.length ? '<p class="kucuk" style="padding-top:8px">Olağan: ' + olagan.map(x => '<a href="#hisse-' + esc(x.s) + '">' + esc(x.s) + '</a>' + (x.K.Z && x.K.Z.dusus > 0 ? ' (zirveden ' + pf(-x.K.Z.dusus, 0) + ')' : '')).join(' · ') + '</p>' : '') + '</div>';
+}
 function cizSinyaller(){
   if (!S.hisseler) { $('sinyal-liste').innerHTML = '<p class="soluk">Liste yükleniyor…</p>'; return; }
   const syms = semboller();
@@ -1023,7 +1113,7 @@ function cizSinyaller(){
       return '<a class="sinyal" href="#hisse-' + esc(s) + '"><div class="sn-ust"><b>' + esc(s) + '</b><span class="chip ' + e[1] + '">Günlük: ' + e[0] + '</span>' + chipS(s) + '<span class="num soluk">' + nf(fiyat(s)) + ' <span class="' + cls(gunDeg(s)) + '">' + pf(gunDeg(s)) + '</span></span><span class="skor num">skor ' + (A.skor > 0 ? '+' : '') + A.skor + '</span></div><div class="olcer"><i class="' + e[1] + '" style="left:' + sol + '%;width:' + w + '%"></i></div><p>' + esc(cumle(s, A)) + '</p><ul class="neden">' + neden + '</ul>' + saatlikSatir(s) + '<p class="kucuk">' + esc(gecmisMetni(A)) + '</p></a>';
     }).join('') + '</div>';
   };
-  $('sinyal-liste').innerHTML = blok('Elimdekiler için', liste.filter(x => S.hisseler[x.s].adet > 0)) + blok('İzlediklerim için', liste.filter(x => !(S.hisseler[x.s].adet > 0))) + taramaHtml();
+  $('sinyal-liste').innerHTML = blok('Elimdekiler için', liste.filter(x => S.hisseler[x.s].adet > 0)) + blok('İzlediklerim için', liste.filter(x => !(S.hisseler[x.s].adet > 0))) + karsitListe() + taramaHtml();
 }
 function guvenliUrl(u){ return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null; }
 function saatMetni(s){ if (!s) return ''; const d = new Date(s); if (isNaN(d)) return ''; return d.toLocaleDateString('tr-TR', {day: 'numeric', month: 'short'}) + ' ' + d.toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'}); }
@@ -1032,6 +1122,23 @@ function haberHtml(x){
   const etki = x.etki === 'olumlu' ? '<span class="chip up">Olumlu</span>' : x.etki === 'olumsuz' ? '<span class="chip down">Olumsuz</span>' : x.etki ? '<span class="chip">Nötr</span>' : '';
   const baslik = u ? '<a class="baslik" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(x.baslik) + '</a>' : '<span class="baslik" style="font-weight:600">' + esc(x.baslik) + '</span>';
   return '<div class="haber">' + baslik + (x.not ? '<p>' + esc(x.not) + '</p>' : '') + '<div class="meta">' + etki + syms.map(s => '<a href="#hisse-' + esc(s) + '">' + esc(s) + '</a>').join('') + '<span>' + esc([x.kaynak, saatMetni(x.saat)].filter(Boolean).join(' · ')) + '</span></div></div>';
+}
+/* Günlük taramanın yazdığı liste: zirvesinden %30 ve fazla düşmüş hisseler. Bir önceki günün listesiyle karşılaştırılıp yeni girenler işaretlenir. */
+function dususOku(g){
+  const temiz = d => (Array.isArray(d && d.dususler) ? d.dususler : []).map(x => x && typeof x === 'object' ? {s: String(x.sembol || '').toUpperCase(), f: num(x.fiyat), z: num(x.zirve), d: num(x.dusus), fk: num(x.fk), pd: num(x.pddd)} : null).filter(x => x && SEMBOL.test(x.s) && x.d != null && x.d >= ESIKLER[0] && x.d < 100).sort((a, b) => b.d - a.d);
+  const L = temiz(g), i = (S.gunluk || []).indexOf(g), once = i >= 0 ? S.gunluk.slice(i + 1).find(x => Array.isArray(x.dususler)) : null;
+  if (once) { const m = {}; temiz(once).forEach(x => { m[x.s] = x.d; }); L.forEach(x => { x.yeni = x.d >= ESIKLER[1] ? !(m[x.s] >= ESIKLER[1]) : m[x.s] == null; }); }
+  return L;
+}
+function dususHtml(g, benim){
+  if (!Array.isArray(g.dususler)) return '';
+  const L = dususOku(g).filter(x => S.gunFiltre === 'tum' || benim.has(x.s)); if (S.gunFiltre !== 'tum' && !L.length) return '';
+  const kapsam = esc(g.dususKapsam || 'BIST 100'), sayi = num(g.dususSayi);
+  // Uzun listede ilk 10 hisse görünür; kalanı düğmeyle açılır (durum S.dususAcik içinde tutulur, çünkü sayfa her fiyat güncellemesinde yeniden çizilir).
+  const tablo = (tum, ad) => { const acik = tum.length <= 12 || !!(S.dususAcik && S.dususAcik[ad]), arr = acik ? tum : tum.slice(0, 10); return '<div class="kaydir"><table class="duz"><tr><th>Hisse</th><th>Fiyat</th><th>Zirve</th><th>Düşüş</th><th>F/K</th><th>PD/DD</th></tr>' + arr.map(x => '<tr><td><a href="#hisse-' + esc(x.s) + '">' + esc(x.s) + '</a>' + (x.yeni ? ' <span class="chip vurgu">yeni</span>' : '') + (benim.has(x.s) ? ' <span class="chip">listemde</span>' : '') + '</td><td class="num">' + nf(x.f) + '</td><td class="num">' + nf(x.z) + '</td><td class="num">' + pf(-x.d, 1) + '</td><td class="num">' + nf(x.fk, 1) + '</td><td class="num">' + nf(x.pd, 1) + '</td></tr>').join('') + '</table></div>' + (tum.length > 12 ? '<div><button class="dugme ikincil" type="button" data-act="dusus-tum" data-b="' + ad + '" aria-expanded="' + (acik ? 'true' : 'false') + '">' + (acik ? 'Listeyi kısalt' : 'Kalan ' + (tum.length - 10) + ' hisseyi göster') + '</button></div>' : ''); };
+  const a = L.filter(x => x.d >= ESIKLER[1]), b = L.filter(x => x.d < ESIKLER[1]);
+  return '<div class="grup" style="gap:6px"><h2>Zirvesinden uzaklaşanlar</h2><p class="kucuk">' + kapsam + ' içinde, son 52 haftanın en yüksek fiyatına göre %' + ESIKLER[0] + ' ve daha fazla gerileyen hisseler' + (sayi ? ' (' + nf(sayi, 0) + ' hisse tarandı)' : '') + '. "Yeni" işareti, eşiği bir önceki taramadan sonra aşanları gösterir. Düşüşün nedeni kalıcı olabilir; tavsiye değildir.</p>' +
+    (L.length ? (a.length ? '<p style="padding-top:6px;font-weight:600">%' + ESIKLER[1] + ' ve üzeri düşenler (' + a.length + ')</p>' + tablo(a, 'a') : '') + (b.length ? '<p style="padding-top:10px;font-weight:600">%' + ESIKLER[0] + ' ile %' + ESIKLER[1] + ' arası düşenler (' + b.length + ')</p>' + tablo(b, 'b') : '') : '<p class="soluk" style="padding:10px 0">Bu taramada zirvesinden %' + ESIKLER[0] + ' ve fazla düşmüş hisse yok.</p>') + '</div>';
 }
 function cizGundem(){
   const el = $('gundem-icerik');
@@ -1044,6 +1151,7 @@ function cizGundem(){
   const hab = sec(g.haberler), xs = sec(g.x);
   el.innerHTML = '<div style="display:flex;flex-direction:column;gap:16px"><div class="sekme-satir">' + gunler + filtre + '</div>' +
     (g.ozet ? '<div class="grup"><h2>Piyasa özeti</h2><p style="margin-top:4px">' + esc(g.ozet) + '</p>' + (g.guncelleme ? '<p class="kucuk" style="margin-top:4px">Tarama zamanı: ' + esc(saatMetni(g.guncelleme)) + '</p>' : '') + '</div>' : '') +
+    dususHtml(g, benim) +
     haberGruplari(g, hab, benim) +
     '<div class="grup"><h2>X paylaşımları</h2>' + (xs.length ? xs.map(x => haberHtml({baslik: x.metin, url: x.url, kaynak: x.hesap, saat: x.saat, hisseler: x.hisseler, not: x.not})).join('') : '<p class="soluk" style="padding:10px 0">' + (Array.isArray(g.x) && g.x.length ? 'Bu filtreyle paylaşım yok.' : 'Bu gün için X taraması yok. Günlük taramada okunan paylaşımlar burada görünür.') + '</p>') + '</div></div>';
 }
@@ -1056,24 +1164,32 @@ function grafikCiz(el, A, sym){
   const H = tam ? Math.max(140, bos - HV - HR - 6) : Math.round(Math.min(540, Math.max(300, (window.innerHeight || 700) * 0.5)));
   const PR = 52, PT = 10, PB = 18, PW = W - PR;
   const B = A.bars, I = A.I, n = B.length, cnt = Math.min(n, S.aralik), s0 = n - cnt, mum = S.tur === 'mum';
+  // İzdüşüm alanı grafiğin sağında durur: gün ölçeğiyle orantılıdır, uzun aralıklarda görünür kalsın diye çizim genişliğinin en az %16'sıdır.
+  const Z = S.izd && A.izd ? A.izd.yol : null, UF = Z ? Z.length - 1 : 0, PWi = Z ? Math.round(Math.max(PW * UF / (cnt + UF), PW * 0.16)) : 0, PWg = PW - PWi;
   let lo = Infinity, hi = -Infinity;
   const gor = v => { if (v != null && isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } };
   for (let i = s0; i < n; i++) { gor(B[i].l); gor(B[i].h); gor(I.bbL[i]); gor(I.bbU[i]); gor(I.s50[i]); }
+  if (Z) { gor(Z[UF].lo2); gor(Z[UF].hi2); }
   const pay = (hi - lo) * 0.04 || 1; lo -= pay; hi += pay;
   // Çizgide ilk ve son gün kenarlara oturur; mumda her güne eşit genişlikte bir şerit düşer ki kenardaki mumlar yarım kalmasın.
-  const X = mum ? (i => (i - s0 + 0.5) / cnt * PW) : (i => cnt > 1 ? (i - s0) / (cnt - 1) * PW : PW / 2), Y = v => PT + (hi - v) / (hi - lo) * (H - PT - PB);
+  const X = mum ? (i => (i - s0 + 0.5) / cnt * PWg) : (i => cnt > 1 ? (i - s0) / (cnt - 1) * PWg : PWg / 2), Y = v => PT + (hi - v) / (hi - lo) * (H - PT - PB);
+  const xSon = X(n - 1), XI = k => xSon + k / (UF || 1) * (PW - 3 - xSon);
   const yol = arr => { let d = '', kalem = false; for (let i = s0; i < n; i++) { const v = arr[i]; if (v == null) { kalem = false; continue; } d += (kalem ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); kalem = true; } return d; };
   const ond = hi >= 1000 ? 0 : hi >= 100 ? 1 : 2;
   let g = '<defs><clipPath id="kirp"><rect x="0" y="' + PT + '" width="' + PW + '" height="' + (H - PT - PB) + '"/></clipPath></defs>';
   const NG = H >= 400 ? 6 : 4;
   for (let k = 0; k <= NG; k++) { const v = lo + (hi - lo) * k / NG, y = Y(v).toFixed(1); g += '<line class="g-izgara" x1="0" x2="' + PW + '" y1="' + y + '" y2="' + y + '"/><text class="g-yazi num" x="' + (PW + 6) + '" y="' + (+y + 3.5) + '">' + nf(v, ond) + '</text>'; }
   let sonX = -99;
-  for (let i = s0 + 1; i < n; i++) if (B[i].t.slice(0, 7) !== B[i - 1].t.slice(0, 7)) { const x = X(i); if (x - sonX < 44 || x > PW - 24) continue; sonX = x; const ay = +B[i].t.slice(5, 7); g += '<text class="g-yazi" x="' + x.toFixed(1) + '" y="' + (H - 4) + '">' + AYLAR[ay - 1] + (ay === 1 ? ' ' + B[i].t.slice(2, 4) : '') + '</text>'; }
+  for (let i = s0 + 1; i < n; i++) if (B[i].t.slice(0, 7) !== B[i - 1].t.slice(0, 7)) { const x = X(i); if (x - sonX < 44 || x > PWg - 24) continue; sonX = x; const ay = +B[i].t.slice(5, 7); g += '<text class="g-yazi" x="' + x.toFixed(1) + '" y="' + (H - 4) + '">' + AYLAR[ay - 1] + (ay === 1 ? ' ' + B[i].t.slice(2, 4) : '') + '</text>'; }
   const ust = [], alt = [];
   for (let i = s0; i < n; i++) if (I.bbU[i] != null) { ust.push(X(i).toFixed(1) + ',' + Y(I.bbU[i]).toFixed(1)); alt.push(X(i).toFixed(1) + ',' + Y(I.bbL[i]).toFixed(1)); }
   let ic = ust.length > 1 ? '<polygon class="g-bb" points="' + ust.join(' ') + ' ' + alt.reverse().join(' ') + '"/>' : '';
+  if (Z) {
+    const pt = (q, v) => XI(q.k).toFixed(1) + ',' + Y(v).toFixed(1), alan = (u, a) => Z.map(q => pt(q, q[u])).join(' ') + ' ' + Z.slice().reverse().map(q => pt(q, q[a])).join(' ');
+    ic += '<rect class="g-izd-z" x="' + xSon.toFixed(1) + '" y="' + PT + '" width="' + (PW - xSon).toFixed(1) + '" height="' + (H - PT - PB) + '"/><polygon class="g-izd95" points="' + alan('hi2', 'lo2') + '"/><polygon class="g-izd68" points="' + alan('hi', 'lo') + '"/>';
+  }
   ic += '<path class="g-o200" d="' + yol(I.s200) + '"/><path class="g-o50" d="' + yol(I.s50) + '"/><path class="g-o20" d="' + yol(I.s20) + '"/>';
-  const gw = Math.min(13, PW / cnt * 0.7), sik = mum && gw < 2;      // gövde genişliği; 2 pikselin altında gövde çizilmez, yalnızca en yüksek ile en düşük arası kalır
+  const gw = Math.min(13, PWg / cnt * 0.7), sik = mum && gw < 2;      // gövde genişliği; 2 pikselin altında gövde çizilmez, yalnızca en yüksek ile en düşük arası kalır
   if (mum) {
     let du = '', dd = '';
     for (let i = s0; i < n; i++) {
@@ -1089,23 +1205,33 @@ function grafikCiz(el, A, sym){
   A.sev.des.forEach(d => { ic += cizgi(d.v, 'g-des', 'destek'); });
   A.sev.dir.forEach(d => { ic += cizgi(d.v, 'g-dir', 'direnç'); });
   const poz = S.hisseler && S.hisseler[sym]; if (poz && poz.adet > 0 && poz.maliyet > 0) ic += cizgi(poz.maliyet, 'g-mal', 'maliyet');
-  g += '<g clip-path="url(#kirp)">' + ic + '</g>' + (mum ? '' : '<circle class="g-nokta" cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(I.c[n - 1]).toFixed(1) + '" r="3"/>') + '<line class="g-imlec" id="g-imlec" x1="0" x2="0" y1="' + PT + '" y2="' + (H - PB) + '" visibility="hidden"/>';
+  if (Z) ic += '<path class="g-izd-o" d="M' + Z.map(q => XI(q.k).toFixed(1) + ' ' + Y(q.o).toFixed(1)).join('L') + '"/><line class="g-izd-s" x1="' + xSon.toFixed(1) + '" x2="' + xSon.toFixed(1) + '" y1="' + PT + '" y2="' + (H - PB) + '"/>';
+  let izY = '';
+  if (Z) { const yo = Y(Z[UF].o); izY = '<text class="g-yazi" text-anchor="end" x="' + (PW - 3) + '" y="' + (PT + 11) + '">izdüşüm</text><text class="g-yazi" text-anchor="end" x="' + (PW - 2) + '" y="' + (H - 4) + '">+' + UF + ' seans</text><text class="g-yazi g-izd-y num" text-anchor="end" x="' + (PW - 4) + '" y="' + Math.max(PT + 26, Math.min(H - PB - 4, Z[UF].o < Z[0].o ? yo + 14 : yo - 6)).toFixed(1) + '">' + nf(Z[UF].o, ond) + '</text>'; }
+  g += '<g clip-path="url(#kirp)">' + ic + '</g>' + izY + (mum ? '' : '<circle class="g-nokta" cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(I.c[n - 1]).toFixed(1) + '" r="3"/>') + '<line class="g-imlec" id="g-imlec" x1="0" x2="0" y1="' + PT + '" y2="' + (H - PB) + '" visibility="hidden"/>';
   let vmax = 0; for (let i = s0; i < n; i++) if (B[i].v > vmax) vmax = B[i].v;
-  const bw = Math.max(1, PW / cnt * 0.62); let hv = '';
+  const bw = Math.max(1, PWg / cnt * 0.62); let hv = '';
   if (vmax > 0) for (let i = s0; i < n; i++) { const hh = B[i].v / vmax * (HV - 2); hv += '<rect class="g-hacim" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + (HV - hh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hh.toFixed(1) + '"/>'; }
   hv += '<text class="g-yazi" x="' + (PW + 6) + '" y="11">Hacim</text>';
   const YR = v => 4 + (100 - v) / 100 * (HR - 8); let dr = '', kal = false;
   for (let i = s0; i < n; i++) { const v = I.rsi[i]; if (v == null) { kal = false; continue; } dr += (kal ? 'L' : 'M') + X(i).toFixed(1) + ' ' + YR(v).toFixed(1); kal = true; }
   const hr = '<rect class="g-bb" x="0" y="' + YR(70).toFixed(1) + '" width="' + PW + '" height="' + (YR(30) - YR(70)).toFixed(1) + '"/><path class="g-rsi" d="' + dr + '"/><text class="g-yazi num" x="' + (PW + 6) + '" y="' + (YR(70) + 3.5).toFixed(1) + '">70</text><text class="g-yazi num" x="' + (PW + 6) + '" y="' + (YR(30) + 3.5).toFixed(1) + '">30</text><text class="g-yazi" x="4" y="12">RSI 14</text>';
-  el.innerHTML = '<svg id="g-ana" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sym) + (mum ? ' mum grafiği' : ' fiyat grafiği') + '" style="touch-action:pan-y">' + g + '</svg><svg width="' + W + '" height="' + HV + '" viewBox="0 0 ' + W + ' ' + HV + '" aria-hidden="true">' + hv + '</svg>' + (HR ? '<svg width="' + W + '" height="' + HR + '" viewBox="0 0 ' + W + ' ' + HR + '" aria-hidden="true">' + hr + '</svg>' : '') + '<p class="kucuk g-aciklama">' + (mum ? (sik ? 'Bu aralıkta günler çok sıkıştığı için yalnızca günün en yüksek ve en düşük fiyatı arası çizilir (yeşil yükseliş, kırmızı düşüş günü); mum gövdelerini görmek için aralığı kısalt ya da tam ekrana geç. ' : 'Yeşil mum günün yükselişle, kırmızı mum düşüşle kapandığını gösterir; gövde açılış ile kapanış arasıdır, fitiller günün en yüksek ve en düşük fiyatına uzanır. ') + 'İnce' : 'Koyu çizgi kapanış; ince') + ' çizgiler 20 (düz), 50 (kesikli) ve 200 (noktalı) günlük ortalamalar; gri alan Bollinger bandı.</p>';
-  el._g = {s0, cnt, PW, B, X, mum};
+  el.innerHTML = '<svg id="g-ana" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(sym) + (mum ? ' mum grafiği' : ' fiyat grafiği') + '" style="touch-action:pan-y">' + g + '</svg><svg width="' + W + '" height="' + HV + '" viewBox="0 0 ' + W + ' ' + HV + '" aria-hidden="true">' + hv + '</svg>' + (HR ? '<svg width="' + W + '" height="' + HR + '" viewBox="0 0 ' + W + ' ' + HR + '" aria-hidden="true">' + hr + '</svg>' : '') + '<p class="kucuk g-aciklama">' + (mum ? (sik ? 'Bu aralıkta günler çok sıkıştığı için yalnızca günün en yüksek ve en düşük fiyatı arası çizilir (yeşil yükseliş, kırmızı düşüş günü); mum gövdelerini görmek için aralığı kısalt ya da tam ekrana geç. ' : 'Yeşil mum günün yükselişle, kırmızı mum düşüşle kapandığını gösterir; gövde açılış ile kapanış arasıdır, fitiller günün en yüksek ve en düşük fiyatına uzanır. ') + 'İnce' : 'Koyu çizgi kapanış; ince') + ' çizgiler 20 (düz), 50 (kesikli) ve 200 (noktalı) günlük ortalamalar; gri alan Bollinger bandı.' + (Z ? ' Sağdaki mavi alan izdüşümdür: kesikli çizgi son ' + EGILIM + ' seansın eğilimini ' + UF + ' seans ileri taşır, koyu alan yaklaşık %68, açık alan yaklaşık %95 olasılık bandıdır. Her yeni kapanışla yeniden hesaplanır; garanti değildir.' + (PWi > PW * UF / (cnt + UF) + 1 ? ' Bu aralıkta izdüşüm alanı okunabilsin diye geçmişe göre daha geniş çizilir.' : '') : '') + '</p>';
+  el._g = {s0, cnt, PW, PWg, B, X, mum, Z, UF, XI, xSon};
   okumaYaz(B[n - 1]);
 }
 function okumaYaz(b){ $('d-okuma').textContent = tarihKisa(b.t) + ' · Açılış ' + nf(b.o) + ' · Yüksek ' + nf(b.h) + ' · Düşük ' + nf(b.l) + ' · Kapanış ' + nf(b.c) + ' · Hacim ' + kisalt(b.v); }
 function imlec(ev){
   const el = $('d-grafik'), G = el._g, svg = $('g-ana'); if (!G || !svg) return;
-  const r = svg.getBoundingClientRect(), x = Math.max(0, Math.min(G.PW, ev.clientX - r.left)), i = G.s0 + (G.mum ? Math.min(G.cnt - 1, Math.floor(x / G.PW * G.cnt)) : Math.round(G.cnt > 1 ? x / G.PW * (G.cnt - 1) : 0)), b = G.B[i]; if (!b) return;
-  const c = $('g-imlec'); c.setAttribute('x1', G.X(i).toFixed(1)); c.setAttribute('x2', G.X(i).toFixed(1)); c.setAttribute('visibility', 'visible'); okumaYaz(b);
+  const r = svg.getBoundingClientRect(), x = Math.max(0, Math.min(G.PW, ev.clientX - r.left)), c = $('g-imlec');
+  const koy = px => { c.setAttribute('x1', px.toFixed(1)); c.setAttribute('x2', px.toFixed(1)); c.setAttribute('visibility', 'visible'); };
+  if (G.Z && x > G.xSon + 1) {            // izdüşüm alanı: seçilen ileri güne ait orta değer ve bantlar okunur
+    const k = Math.max(1, Math.min(G.UF, Math.round((x - G.xSon) / (G.PW - 3 - G.xSon) * G.UF))), q = G.Z[k];
+    koy(G.XI(k)); $('d-okuma').textContent = 'İzdüşüm · ' + k + ' seans sonra · orta ' + nf(q.o) + ' · %68 aralık ' + nf(q.lo) + ' - ' + nf(q.hi) + ' · %95 aralık ' + nf(q.lo2) + ' - ' + nf(q.hi2);
+    return;
+  }
+  const i = G.s0 + (G.mum ? Math.min(G.cnt - 1, Math.floor(x / G.PWg * G.cnt)) : Math.round(G.cnt > 1 ? Math.min(x, G.PWg) / G.PWg * (G.cnt - 1) : 0)), b = G.B[i]; if (!b) return;
+  koy(G.X(i)); okumaYaz(b);
 }
 function tamAyar(ac, cizme){
   S.tam = !!ac; $('g-kutu').classList.toggle('tam', S.tam);
@@ -1129,13 +1255,14 @@ function cizDetay(){
   $('d-ust').innerHTML = '<div><h2 style="font-size:22px">' + esc(sym) + '</h2><small>BIST · günlük veri</small></div><div style="text-align:right" class="num"><div class="fiyat">' + nf(f) + '</div><b class="' + cls(g) + '">' + pf(g) + '</b></div>';
   $('aralik').querySelectorAll('button').forEach(b => b.classList.toggle('secili', +b.dataset.aralik === S.aralik));
   $('tur').querySelectorAll('button').forEach(b => { const s = b.dataset.tur === S.tur; b.classList.toggle('secili', s); b.setAttribute('aria-pressed', s ? 'true' : 'false'); });
+  $('g-izd').textContent = S.izd ? 'İzdüşümü gizle' : 'İzdüşümü göster'; $('g-izd').setAttribute('aria-pressed', S.izd ? 'true' : 'false');
   $('g-ad').innerHTML = esc(sym) + '<span>' + nf(f) + '</span><span class="' + cls(g) + '">' + pf(g) + '</span>';
   $('d-sil').hidden = !kayitli; $('d-sil').textContent = S.silOnay ? 'Emin misin? Evet, çıkar' : 'Listeden çıkar'; $('d-kaydet').textContent = kayitli ? 'Kaydet' : 'Listeye ekle';
   if (!A) { $('d-grafik').innerHTML = ''; $('d-govde').innerHTML = '<div class="not">' + esc(hs.err ? hataMetni(hs.err) : (hs.bars ? (gecmisTam(hs) ? 'Bu hisse için analiz yapacak kadar geçmiş veri yok.' : 'Günlük geçmiş yükleniyor: %' + ilerleme(hs) + '. İlk açılışta yarım dakika kadar sürebilir; sonraki açılışlar hızlıdır.') : 'Veri yükleniyor…')) + '</div>'; cizilen = ''; cizDetayHaber(); cizEk(); cizIslem(); return; }
-  const el = $('d-grafik'), anahtar = [sym, A.key, S.aralik, S.tur, Math.floor(el.clientWidth), S.tam ? 'T' + Math.floor(el.clientHeight) : 'N' + Math.round((window.innerHeight || 700) / 40), kayitli ? (S.hisseler[sym].maliyet || 0) + '/' + (S.hisseler[sym].adet || 0) : ''].join('|');
+  const el = $('d-grafik'), anahtar = [sym, A.key, S.aralik, S.tur, S.izd ? 'I' : '', Math.floor(el.clientWidth), S.tam ? 'T' + Math.floor(el.clientHeight) : 'N' + Math.round((window.innerHeight || 700) / 40), kayitli ? (S.hisseler[sym].maliyet || 0) + '/' + (S.hisseler[sym].adet || 0) : ''].join('|');
   if (anahtar !== cizilen) {
     cizilen = anahtar; grafikCiz(el, A, sym);
-    const e = etiket(A.skor), I = A.I, i = A.i, t = A.tahmin;
+    const e = etiket(A.skor), I = A.I, i = A.i, z = A.izd, K = karsitHesap(sym, A), Z = K.Z;
     const yon = A.skor >= 40 ? 'Yukarı yönlü, güçlü' : A.skor >= 15 ? 'Yukarı eğilimli' : A.skor <= -40 ? 'Aşağı yönlü, güçlü' : A.skor <= -15 ? 'Aşağı eğilimli' : 'Yatay ya da kararsız';
     const nedenler = A.P.map(p => '<li><span class="num ' + cls(p.p) + '">' + (p.p > 0 ? '+' : '') + p.p + '</span><span>' + esc(p.t) + '</span></li>').join('');
     const sv = (arr, ad) => arr.length ? arr.map(x => nf(x.v) + (f ? ' (' + pf((x.v / f - 1) * 100, 1) + ')' : '')).join(' · ') : ad;
@@ -1149,10 +1276,14 @@ function cizDetay(){
     ].map(r => '<div><dt>' + r[0] + '</dt><dd class="num">' + r[1] + '</dd></div>').join('');
     $('d-govde').innerHTML =
       '<div class="grup" style="gap:8px"><h2>Teknik görünüm</h2><div class="sn-ust"><span class="chip ' + e[1] + '">' + e[0] + '</span><span class="num soluk">skor ' + (A.skor > 0 ? '+' : '') + A.skor + ' / 100</span></div><div class="not">' + esc(cumle(sym, A)) + '</div><ul class="neden">' + nedenler + '</ul></div>' +
-      '<div class="grup" style="gap:8px"><h2>Teknik tahmin</h2><dl class="tablo"><div><dt>Yön</dt><dd>' + yon + '</dd></div>' +
-      (t ? '<div><dt>5 işlem günü olası aralık</dt><dd class="num">' + nf(t.g5.lo) + ' - ' + nf(t.g5.hi) + '</dd></div><div><dt>20 işlem günü olası aralık</dt><dd class="num">' + nf(t.g20.lo) + ' - ' + nf(t.g20.hi) + '</dd></div>' : '') +
+      '<div class="grup" style="gap:8px"><h2>Teknik tahmin ve izdüşüm</h2><dl class="tablo"><div><dt>Yön</dt><dd>' + yon + '</dd></div>' +
+      (z ? '<div><dt>Eğilim (son ' + EGILIM + ' seansın hızı, ' + UFUK + ' seansa yayılmış)</dt><dd class="num ' + cls(z.egilim) + '">' + pf(z.egilim, 1) + '</dd></div><div><dt>5 seans sonrası izdüşüm</dt><dd class="num">' + nf(z.g5.o) + ' (' + nf(z.g5.lo) + ' - ' + nf(z.g5.hi) + ')</dd></div><div><dt>' + UFUK + ' seans sonrası izdüşüm</dt><dd class="num">' + nf(z.g20.o) + ' (' + nf(z.g20.lo) + ' - ' + nf(z.g20.hi) + ')</dd></div>' : '') +
       '<div><dt>Destekler</dt><dd class="num">' + sv(A.sev.des, 'yakın destek yok') + '</dd></div><div><dt>Dirençler</dt><dd class="num">' + sv(A.sev.dir, 'yakın direnç yok') + '</dd></div></dl>' +
-      '<p class="kucuk">Olası aralık, son 20 günün oynaklığından hesaplanan yaklaşık %68 olasılık bandıdır; yön içermez. Destek ve dirençler son bir yılın dönüş noktalarından çıkarılır.</p></div>' +
+      '<p class="kucuk">İzdüşüm, son ' + EGILIM + ' seansın eğilimini ileri uzatır; parantez içi, son 20 seansın oynaklığına göre fiyatın yaklaşık %68 olasılıkla kalacağı aralıktır. Her yeni kapanışla yeniden hesaplanır.' + (z && z.sinama ? ' Aynı hesap bu hissenin geçmişteki ' + z.sinama.n + ' gününe uygulandığında fiyat ' + UFUK + ' seans sonra bu aralığın içinde %' + nf(z.sinama.ic, 0) + ' oranında kaldı; eğilimin yönü %' + nf(z.sinama.yon, 0) + ' oranında tuttu.' : '') + ' Garanti değildir. Destek ve dirençler son bir yılın dönüş noktalarından çıkarılır.</p></div>' +
+      '<div class="grup" style="gap:8px"><h2>Karşıt görünüm</h2><div class="sn-ust"><span class="chip ' + K.e[1] + '">' + K.e[0] + '</span><span class="num soluk">ölçü ' + (K.s > 0 ? '+' : '') + K.s + ' / 100</span></div><div class="not">' + esc(karsitCumle(K)) + '</div>' +
+      (Z ? '<dl class="tablo"><div><dt>Son 1 yılın zirvesi</dt><dd class="num">' + nf(Z.zirve) + ' · ' + esc(tarihKisa(Z.zt)) + '</dd></div><div><dt>Zirveden düşüş</dt><dd class="num">' + (Z.dusus > 0 ? pf(-Z.dusus, 1) + ' (' + Z.seans + ' seansta)' : 'zirvede') + '</dd></div><div><dt>Zirveye dönüş için gereken yükseliş</dt><dd class="num">' + (Z.gereken > 0 ? pf(Z.gereken, 1) : '-') + '</dd></div><div><dt>Son 1 yılın dibi</dt><dd class="num">' + nf(Z.dip) + ' · ' + esc(tarihKisa(Z.dt)) + (Z.dipUst > 0 ? ' (fiyat ' + pfm(Z.dipUst) + ' üstünde)' : '') + '</dd></div><div><dt>%' + ESIKLER[0] + ' ve %' + ESIKLER[1] + ' düşüş alarm seviyeleri</dt><dd class="num">' + ESIKLER.map(x => nf(Z.zirve * (1 - x / 100))).join(' · ') + '</dd></div><div><dt>Dönüş işaretleri</dt><dd>' + K.D.length + ' / 4' + (K.D.length ? ': ' + esc(K.D.join(', ')) : '') + '</dd></div></dl>' : '') +
+      (K.P.length ? '<ul class="neden">' + karsitMadde(K.P) + '</ul>' : '') + K.R.map(x => '<p class="kucuk">' + esc(x) + '</p>').join('') +
+      '<p class="kucuk">Karşıt yatırım, çoğunluğun aşırı kötümser ya da aşırı iyimser olduğu durumları arar. Ölçü -100 ile +100 arasındadır: artı yön kötümserliği, eksi yön iyimserliği gösterir. Yalnızca fiyat, göstergeler ve temel oranlardan hesaplanır; düşüşün nedenini (zarar, borç, dava, sektör sorunu) bilmez. Fiyat zirvesinden %' + ESIKLER[0] + ' ve %' + ESIKLER[1] + ' düşünce Portföy sekmesinde uyarı çıkar.</p></div>' +
       '<div class="grup" style="gap:6px"><h2>Bu sinyal geçmişte ne yaptı</h2><p>' + esc(gecmisMetni(A)) + '</p><p class="kucuk">Aynı kurallar bu hissenin geçmiş verisine uygulanarak hesaplanır. Geçmiş sonuçlar geleceği garanti etmez.</p></div>' +
       '<div class="grup"><h2>Göstergeler</h2><dl class="tablo">' + satirlar + '</dl></div>';
   }
@@ -1260,6 +1391,7 @@ document.addEventListener('click', ev => {
   if (b.dataset.aralik) { S.aralik = +b.dataset.aralik; try { localStorage.setItem('tahta_aralik', String(S.aralik)); } catch (e) {} ciz(); return; }
   const act = b.dataset.act;
   if (act === 'tam') { tamAyar(!S.tam); return; }
+  if (act === 'izd') { S.izd = !S.izd; try { localStorage.setItem('tahta_izd', S.izd ? '1' : '0'); } catch (e) {} ciz(); return; }
   if (act === 'cikis') { cikisYap(false); return; }
   if (act === 'sifre-ac' || act === 'sil-ac') {
     const sil = act === 'sil-ac', f = $(sil ? 'sil-form' : 'sifre-form'), ac = f.hidden;
@@ -1274,6 +1406,7 @@ document.addEventListener('click', ev => {
   else if (act === 'ekle-git') { $('ekle').scrollIntoView({behavior: 'smooth', block: 'center'}); setTimeout(() => { try { $('f-sym').focus({preventScroll: true}); } catch (e) {} }, 400); }
   else if (act === 'gun') { S.gunTarih = b.dataset.gun; ciz(); }
   else if (act === 'filtre') { S.gunFiltre = b.dataset.f; ciz(); }
+  else if (act === 'dusus-tum') { S.dususAcik = S.dususAcik || {}; S.dususAcik[b.dataset.b] = !S.dususAcik[b.dataset.b]; ciz(); }
   else if (act === 'islem-sil') { b.disabled = true; islemSil(b.dataset.id).catch(() => { b.disabled = false; }); }
   else if (act === 'ornek-sil') { b.disabled = true; Promise.all(semboller().filter(s => S.hisseler[s].ornek).map(s => silHisse(s))).catch(() => {}).then(() => ciz()); }
   else if (act === 'sil') {
@@ -1422,9 +1555,9 @@ function cizBildirim(){
   if (!U || !S.uzak) { el.hidden = true; return; }
   const d = bildirimDurum(), acik = !!(d.acik && d.izin);
   el.hidden = false;
-  el.innerHTML = '<h2>Fiyat bildirimleri</h2><p>' + (acik ? 'Açık. Bir hissede belirlediğin fiyat seviyesi aşılınca telefonuna bildirim gelir.' : d.acik && !d.izin ? 'Telefon ayarlarında bu uygulamanın bildirimleri kapalı.' : 'Kapalı. Açarsan bir hissede belirlediğin fiyat seviyesi aşılınca telefonuna bildirim gelir.') + '</p>'
+  el.innerHTML = '<h2>Fiyat bildirimleri</h2><p>' + (acik ? 'Açık. Bir hissede belirlediğin fiyat seviyesi aşılınca ya da listendeki bir hisse son 1 yılın zirvesinden %' + ESIKLER[0] + ' ve %' + ESIKLER[1] + ' düşünce telefonuna bildirim gelir.' : d.acik && !d.izin ? 'Telefon ayarlarında bu uygulamanın bildirimleri kapalı.' : 'Kapalı. Açarsan bir hissede belirlediğin fiyat seviyesi aşılınca ya da listendeki bir hisse son 1 yılın zirvesinden %' + ESIKLER[0] + ' ve %' + ESIKLER[1] + ' düşünce telefonuna bildirim gelir.') + '</p>'
     + '<div><button class="dugme ikincil" type="button" data-act="' + (acik ? 'bildirim-kapat' : 'bildirim-ac') + '">' + (acik ? 'Bildirimleri kapat' : 'Bildirimleri aç') + '</button></div>'
-    + '<p class="kucuk">Seviyeler seans saatlerinde yaklaşık 15 dakikada bir denetlenir; telefonun pil tasarrufu bunu geciktirebilir. Seviyeyi hisse sayfasındaki üst ve alt alarm alanlarından belirlersin.</p>'
+    + '<p class="kucuk">Seviyeler seans saatlerinde yaklaşık 15 dakikada bir denetlenir; telefonun pil tasarrufu bunu geciktirebilir. Seviyeyi hisse sayfasındaki üst ve alt alarm alanlarından belirlersin; zirveden düşüş alarmı kendiliğinden çalışır.</p>'
     + '<h2 style="padding-top:6px">Ana ekran bileşeni</h2><p>Portföy değerini ve günlük değişimi uygulamayı açmadan görmek için ana ekrana Borsa Tahtası bileşenini ekleyebilirsin.</p>'
     + (d.sabitlenir ? '<div><button class="dugme ikincil" type="button" data-act="bilesen-ekle">Ana ekrana ekle</button></div>' : '<p class="kucuk">Ana ekranda boş bir yere uzun bas, araçlar (widget) bölümünden Borsa Tahtası\'nı seç.</p>');
 }
@@ -1629,7 +1762,7 @@ function uygulamaKur(){
 const kullan = ad => { try { return window.claude && window.claude.use ? window.claude.use(ad).catch(() => null) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } };
 async function basla(){
   if (UYG) uygulamaKur();
-  try { const a = +localStorage.getItem('tahta_aralik'); if ([63, 126, 252, 504].includes(a)) S.aralik = a; if (localStorage.getItem('tahta_tur') === 'mum') S.tur = 'mum'; const pg = +localStorage.getItem('tahta_pg'); if ([63, 126, 252].includes(pg)) S.pg = pg; } catch (e) {}
+  try { const a = +localStorage.getItem('tahta_aralik'); if ([63, 126, 252, 504].includes(a)) S.aralik = a; if (localStorage.getItem('tahta_tur') === 'mum') S.tur = 'mum'; const pg = +localStorage.getItem('tahta_pg'); if ([63, 126, 252].includes(pg)) S.pg = pg; if (localStorage.getItem('tahta_izd') === '0') S.izd = false; } catch (e) {}
   S.demo = location.hash === '#demo';
   // Sitede (Claude'un ve Android uygulamasının dışında) proje listesine dönüş bağlantısı görünür.
   if (!UYG && !(window.claude && window.claude.use) && uzakVar()) $('ana-don').hidden = false;

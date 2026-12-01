@@ -16,6 +16,7 @@ Sayfa kullanıcı adı ve şifreyle açılır. Kullanıcı hesabını giriş ekr
 | `kurulum/4-kayit-ve-hesap-silme.sql` | Kullanıcının kendi hesabını silmesi için işlev ve kayıt için gereken panel ayarları |
 | `kurulum/5-fiyat-deposu-ve-cihaz.sql` | Ortak fiyat deposu, istek sayacı ve Android uygulamasının cihaz anahtarları |
 | `kurulum/6-kaynak-kesintisi.sql` | Veri kaynağı yanıt vermediğinde kimseyi bekletmemek için kaynak durumu ve aktarılan yanıtların önbelleği |
+| `araclar/dusus_tara.py` | Sabah görevinin çalıştırdığı tarama: BIST 100'de son 1 yılın zirvesinden %30 ve daha fazla düşmüş hisseleri listeler |
 
 ## Nasıl çalışır
 
@@ -25,6 +26,9 @@ Sayfa kullanıcı adı ve şifreyle açılır. Kullanıcı hesabını giriş ekr
 - **Kaynak kesintisi.** Borsa MCP sunucusu yoğun saatlerde yanıt vermeyebiliyor. İşlev kaynağa tek deneme yapar (araca göre 10 ile 25 saniye); başarısız olursa kaynak 20 saniyeden 5 dakikaya uzayan bir süre kapalı sayılır ve o sürede eldeki son veri hemen verilir. Sayfa, fiyatlar beş dakikadan eskiyse ne zamandan kaldıklarını söyler.
 - **Android uygulaması** uygulama kapalıyken bildirim denetimi ve ana ekran bileşeni için özeti cihaz anahtarıyla ister; anahtarın yalnızca özeti saklanır.
 - **Gündem** her sabah ayrı bir görevle yazılır; sayfa yalnızca okur.
+- **Karşıt görünüm.** Her hisse için fiyatın son 1 yılın zirvesine uzaklığından, RSI, 200 günlük ortalama, Bollinger bandı ve temel oranlardan bir aşırılık ölçüsü hesaplanır (artı yön kötümserlik, eksi yön iyimserlik). Düşüşün nedenini bilmez; tavsiye değildir.
+- **İzdüşüm.** Grafiğin sağındaki alan, son 60 seansın eğilimini 20 seans ileri taşır; bant son 20 seansın oynaklığından gelir ve her yeni kapanışla yeniden hesaplanır. Aynı hesap hissenin geçmişine uygulanır ve bandın ne sıklıkla tuttuğu sayfada yazılır.
+- **Zirveden düşüş alarmı.** Listedeki bir hisse son 1 yılın en yüksek kapanışından %30 ve %35 düşünce sayfada uyarı çıkar; Android uygulaması bildirim gönderir (`borsa` işlevi alarmı yalnızca onu tanıyan uygulama sürümlerine verir). BIST 100 geneli için liste sabah görevinde `araclar/dusus_tara.py` ile çıkarılır ve Gündem'de gösterilir. Zirve, bedelsiz ve bölünmeye göre düzeltilmiş fiyat geçmişinden hesaplanır; kaynağın "52 hafta zirvesi" alanı bazı hisselerde düzeltilmemiş geldiği için kullanılmaz.
 
 ## Kurallar
 

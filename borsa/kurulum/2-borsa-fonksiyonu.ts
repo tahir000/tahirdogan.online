@@ -37,6 +37,7 @@ const TABAN = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
 // Sunucu yetkisi: değer Supabase tarafından işleve verilir, hiçbir dosyaya yazılmaz.
 const SERVIS = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? "";
 const SEMBOL = /^[A-Z0-9]{2,6}$/;
+const DUSUS_ESIK = [30, 35];        // zirveden düşüş alarm eşikleri (%)
 const PARCA = 28;      // sunucu bir aydan uzun aralıkları haftalık veriye çevirir; geçmiş 28 günlük parçalarla alınır
 const HEDEF = 720;     // tutulan geçmiş (gün)
 const DAKIKA_SINIRI = 240;
@@ -368,7 +369,7 @@ async function sha256Hex(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function cihazIstegi(anahtar) {
+async function cihazIstegi(anahtar, surum) {
   if (!SERVIS || !/^[0-9a-f]{64}$/.test(anahtar)) return yanit(401, { hata: "cihaz" });
   const r = await db("cihazlar?ozet=eq." + (await sha256Hex(anahtar)) + "&select=id,user_id&limit=1");
   if (!r.ok) return yanit(503, { hata: "depo" });
@@ -404,6 +405,16 @@ async function cihazIstegi(anahtar) {
     const ust = Number(x.alarm_ust) || 0, alt = Number(x.alarm_alt) || 0;
     if (ust > 0) taban.alarmlar.push({ s: x.sembol, tur: "ust", seviye: ust, f, asildi: f >= ust });
     if (alt > 0) taban.alarmlar.push({ s: x.sembol, tur: "alt", seviye: alt, f, asildi: f <= alt });
+    // Zirveden düşüş: son 1 yılın en yüksek kapanışına göre (sayfadaki hesabın aynısı). Yalnızca bu alarmı tanıyan
+    // uygulama sürümlerine gönderilir ve geçmişi bir yılı kapsayan (ya da daha eskisi olmayan) hisselerde hesaplanır.
+    if (surum >= 4 && gunler.length >= 20) {
+      const bas = gunEkle(gunler[gunler.length - 1], -365);
+      if (k.dip || k.ilk <= bas) {
+        let zirve = 0, zt = null;
+        for (let q = gunler.length - 1; q >= 0 && gunler[q] >= bas; q--) { const kap = Number(k.b[gunler[q]][3]); if (kap > zirve) { zirve = kap; zt = gunler[q]; } }
+        if (zirve > 0) { const d = f >= zirve ? 0 : (1 - f / zirve) * 100; for (const e of DUSUS_ESIK) taban.alarmlar.push({ s: x.sembol, tur: "dusus", seviye: e, f, asildi: d >= e, dusus: d, zirve, zt }); }
+      }
+    }
   }
   if (elde) taban.ozet = { deger, gun, gunY: deger - gun > 0 ? (gun / (deger - gun)) * 100 : null, kz: mal > 0 ? kz : null, kzY: mal > 0 ? (kz / mal) * 100 : null, adet: elde };
   // Bileşende gösterilecekler: önce eldekiler (değere göre), sonra izlenenler (günlük değişime göre).
@@ -424,7 +435,7 @@ Deno.serve(async (req) => {
 
   // Telefon: cihaz anahtarıyla özet.
   if (typeof g.cihaz === "string") {
-    try { return await cihazIstegi(g.cihaz); } catch (e) { console.log(JSON.stringify({ olay: "cihaz-hata", hata: String((e && e.message) || e).slice(0, 160) })); return yanit(503, { hata: "cihaz-ozet" }); }
+    try { return await cihazIstegi(g.cihaz, Number(g.surum) || 0); } catch (e) { console.log(JSON.stringify({ olay: "cihaz-hata", hata: String((e && e.message) || e).slice(0, 160) })); return yanit(503, { hata: "cihaz-ozet" }); }
   }
 
   // Yalnızca giriş yapmış kullanıcılar: gelen oturum anahtarı Supabase'e sorulur.
